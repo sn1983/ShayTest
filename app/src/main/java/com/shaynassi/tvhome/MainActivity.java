@@ -86,6 +86,9 @@ public class MainActivity extends Activity {
 
     private TextView greeting, gregDate, hebDate, weatherIcon, weatherTemp, weatherDesc, weatherRange, photoHint;
     private LinearLayout appRow;
+    private TextView appsLabel;
+    private int appTileCount = 0;
+    private View movingTile = null; // אפליקציה שנמצאת עכשיו במצב הזזה
     private HorizontalScrollView appScroll;
 
     @Override
@@ -103,6 +106,7 @@ public class MainActivity extends Activity {
         weatherRange = findViewById(R.id.weather_range);
         photoHint = findViewById(R.id.photo_hint);
         appRow = findViewById(R.id.app_row);
+        appsLabel = findViewById(R.id.apps_label);
         appScroll = findViewById(R.id.app_scroll);
         ((TextView) findViewById(R.id.weather_place)).setText(PLACE_NAME);
         photoB.setAlpha(0f);
@@ -132,6 +136,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (movingTile != null) finishMove();
         ui.removeCallbacksAndMessages(null);
     }
 
@@ -378,7 +383,15 @@ public class MainActivity extends Activity {
         for (ResolveInfo ri : list) {
             if (!ri.activityInfo.packageName.equals(getPackageName())) apps.add(ri);
         }
+        // סדר שהמשתמש קבע (לחיצה ארוכה והזזה), ואחריו מועדפות ואז לפי שם
+        final List<String> saved = new ArrayList<>(Arrays.asList(
+                Prefs.get(this).getString(Prefs.APP_ORDER, "").split("\n")));
         Collections.sort(apps, (a, b) -> {
+            int sa = saved.indexOf(a.activityInfo.packageName + "/" + a.activityInfo.name);
+            int sb = saved.indexOf(b.activityInfo.packageName + "/" + b.activityInfo.name);
+            if (sa < 0) sa = 100000;
+            if (sb < 0) sb = 100000;
+            if (sa != sb) return sa - sb;
             int fa = FAVORITES.indexOf(a.activityInfo.packageName);
             int fb = FAVORITES.indexOf(b.activityInfo.packageName);
             if (fa < 0) fa = 1000;
@@ -387,6 +400,8 @@ public class MainActivity extends Activity {
             return a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString());
         });
 
+        movingTile = null;
+        appsLabel.setText("האפליקציות שלי");
         appRow.removeAllViews();
         for (ResolveInfo ri : apps) {
             final String pkg = ri.activityInfo.packageName;
@@ -396,6 +411,8 @@ public class MainActivity extends Activity {
             Drawable icon = ri.loadIcon(pm);
             String label = ri.loadLabel(pm).toString();
             View tile = makeTile(banner, icon, label);
+            tile.setTag(pkg + "/" + cls);
+            tile.setOnLongClickListener(v -> { startMove(v); return true; });
             tile.setOnClickListener(v -> {
                 Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
                         .setClassName(pkg, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -403,6 +420,7 @@ public class MainActivity extends Activity {
             });
             appRow.addView(tile);
         }
+        appTileCount = appRow.getChildCount();
         View homeSettings = makeTile(null, getDrawable(android.R.drawable.ic_menu_gallery), "הגדרות המסך");
         homeSettings.setOnClickListener(v -> safeStart(new Intent(this, SettingsActivity.class)));
         appRow.addView(homeSettings);
@@ -463,7 +481,7 @@ public class MainActivity extends Activity {
         tile.setOnFocusChangeListener((v, has) -> {
             float s = has ? 1.14f : 1f;
             v.animate().scaleX(s).scaleY(s).translationZ(has ? dp(8) : 0).setDuration(160).start();
-            bgShape.setStroke(has ? dp(3) : 0, Color.WHITE);
+            bgShape.setStroke(has ? dp(3) : 0, v == movingTile ? Color.parseColor("#FFB74D") : Color.WHITE);
             if (has) {
                 int[] loc = new int[2];
                 v.getLocationOnScreen(loc);
@@ -474,6 +492,61 @@ public class MainActivity extends Activity {
             }
         });
         return tile;
+    }
+
+    // ---------------- הזזת אפליקציות (לחיצה ארוכה על OK) ----------------
+
+    private void startMove(View tile) {
+        movingTile = tile;
+        tile.getOnFocusChangeListener().onFocusChange(tile, true); // מסגרת כתומה
+        appsLabel.setText("מצב הזזה: חצים ימינה ושמאלה כדי להזיז, OK לסיום");
+    }
+
+    private void moveBy(int delta) {
+        int from = appRow.indexOfChild(movingTile);
+        int to = from + delta;
+        if (to < 0 || to >= appTileCount) return;
+        View t = movingTile;
+        appRow.removeViewAt(from);
+        appRow.addView(t, to);
+        t.requestFocus();
+        t.getOnFocusChangeListener().onFocusChange(t, true);
+    }
+
+    private void finishMove() {
+        View t = movingTile;
+        movingTile = null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < appTileCount; i++) {
+            Object tag = appRow.getChildAt(i).getTag();
+            if (tag != null) sb.append(tag).append('\n');
+        }
+        Prefs.get(this).edit().putString(Prefs.APP_ORDER, sb.toString()).apply();
+        appsLabel.setText("האפליקציות שלי");
+        if (t != null) t.getOnFocusChangeListener().onFocusChange(t, t.hasFocus());
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (movingTile == null) return super.dispatchKeyEvent(e);
+        int k = e.getKeyCode();
+        // בשורה מימין לשמאל: חץ שמאלה = מקום הבא ברשימה
+        boolean rtl = appRow.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                boolean left = k == KeyEvent.KEYCODE_DPAD_LEFT;
+                moveBy((left == rtl) ? 1 : -1);
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+                || k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            // מתעלמים מהחזרות של הלחיצה הארוכה שהתחילה את ההזזה
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) finishMove();
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) return true;
+        return super.dispatchKeyEvent(e);
     }
 
     @Override

@@ -8,6 +8,7 @@ final class Prefs {
     static final String BG_MODE = "bg_mode";
     static final String FIXED_URI = "bg_fixed_uri";
     static final String INTERVAL_SEC = "photo_interval_sec";
+    static final String APP_ORDER = "app_order"; // רשימת pkg/cls לפי הסדר, מופרדת בשורות
 
     static final String MODE_ROTATE = "rotate"; // תמונות משפחה מתחלפות
     static final String MODE_FIXED = "fixed";   // תמונה קבועה

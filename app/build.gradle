@@ -7,14 +7,26 @@ android {
         applicationId 'com.shaynassi.tvhome'
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
+    }
+    // מפתח קבוע מ-GitHub Secrets (TVHOME_KEYSTORE_B64, TVHOME_KEYSTORE_PASSWORD), כדי שעדכונים יותקנו מעל הגרסה הקיימת.
+    // אם אין Secrets, החתימה תהיה במפתח דיבאג זמני.
+    def ksPath = System.getenv('TVHOME_KEYSTORE_PATH')
+    signingConfigs {
+        stable {
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv('TVHOME_KEYSTORE_PASSWORD')
+                keyAlias 'tvhome'
+                keyPassword System.getenv('TVHOME_KEYSTORE_PASSWORD')
+            }
+        }
     }
     buildTypes {
         release {
             minifyEnabled false
-            // חתימה בדיבאג-קי, כדי שיהיה APK מוכן להתקנה ישירה
-            signingConfig signingConfigs.debug
+            signingConfig ksPath ? signingConfigs.stable : signingConfigs.debug
         }
     }
     lint {

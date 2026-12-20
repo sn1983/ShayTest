@@ -15,7 +15,7 @@ import android.widget.TextView;
 /** מסך "הגדרות המסך": סוג הרקע, תמונה קבועה וזמן החלפה. */
 public class SettingsActivity extends Activity {
 
-    private TextView modeRow, pickRow, intervalRow;
+    private TextView homeRow, modeRow, pickRow, intervalRow, orderRow;
     private SharedPreferences prefs;
 
     @Override
@@ -42,6 +42,15 @@ public class SettingsActivity extends Activity {
         sub.setPadding(0, dp(6), 0, dp(28));
         root.addView(sub);
 
+        homeRow = row(root);
+        homeRow.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Exception e) {
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+            }
+        });
+
         modeRow = row(root);
         modeRow.setOnClickListener(v -> {
             String m = prefs.getString(Prefs.BG_MODE, Prefs.MODE_ROTATE);
@@ -65,8 +74,18 @@ public class SettingsActivity extends Activity {
             refresh();
         });
 
-        setContentView(root);
-        modeRow.requestFocus();
+        orderRow = row(root);
+        orderRow.setOnClickListener(v -> {
+            prefs.edit().remove(Prefs.APP_ORDER).apply();
+            android.widget.Toast.makeText(this, "סדר האפליקציות חזר לברירת המחדל", android.widget.Toast.LENGTH_SHORT).show();
+        });
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundResource(R.drawable.fallback_bg);
+        scroll.addView(root);
+        setContentView(scroll);
+        homeRow.requestFocus();
     }
 
     @Override
@@ -76,6 +95,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void refresh() {
+        homeRow.setText("כפתור Home בשלט:   " + (HomeButtonService.isEnabled(this)
+                ? "פותח את המסך של שי ✓"
+                : "עדיין פותח את Google TV. לחיצה כאן, ואז להפעיל את \"המסך של שי\" ברשימת הנגישות"));
+        orderRow.setText("סדר האפליקציות:   לחיצה ארוכה על OK מעל אפליקציה כדי להזיז אותה. לחיצה כאן מחזירה לסדר המקורי");
         String m = prefs.getString(Prefs.BG_MODE, Prefs.MODE_ROTATE);
         modeRow.setText("רקע מסך הבית:   " + Prefs.modeLabel(m));
         boolean hasFixed = prefs.getString(Prefs.FIXED_URI, null) != null;
