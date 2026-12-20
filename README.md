@@ -9,7 +9,9 @@
 
 ## התקנה על הטלוויזיה
 1. מתקינים את ה-APK (למשל עם Send Files to TV או `adb install TvHome.apk`).
-2. לוחצים Home בשלט ובוחרים "המסך של שי" כמסך הבית (בחלק מהמכשירים: Settings → Apps → Default apps → Home).
+2. ב-Google TV כפתור Home קבוע למסך של גוגל. כדי שיפתח את "המסך של שי", מכבים פעם אחת את מסך הבית של גוגל:
+   `adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx`
+   להחזרה: `adb shell pm enable com.google.android.apps.tv.launcherx`
 3. תמונות משפחה: מעתיקים תמונות לתיקייה `Pictures/FamilyTV` בטלוויזיה ומאשרים גישה לתמונות.
 
 ## חזרה למסך הבית המקורי

@@ -7,8 +7,8 @@ android {
         applicationId 'com.shaynassi.tvhome'
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
     // מפתח קבוע מ-GitHub Secrets (TVHOME_KEYSTORE_B64, TVHOME_KEYSTORE_PASSWORD), כדי שעדכונים יותקנו מעל הגרסה הקיימת.
     // אם אין Secrets, החתימה תהיה במפתח דיבאג זמני.

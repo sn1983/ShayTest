@@ -45,9 +45,11 @@ public class SettingsActivity extends Activity {
         homeRow = row(root);
         homeRow.setOnClickListener(v -> {
             try {
-                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                startActivity(new Intent(android.provider.Settings.ACTION_HOME_SETTINGS));
             } catch (Exception e) {
-                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                android.widget.Toast.makeText(this,
+                        "כדי ש-Home יפתח את המסך של שי, צריך לכבות את מסך הבית של Google TV בפקודת ADB",
+                        android.widget.Toast.LENGTH_LONG).show();
             }
         });
 
@@ -95,9 +97,9 @@ public class SettingsActivity extends Activity {
     }
 
     private void refresh() {
-        homeRow.setText("כפתור Home בשלט:   " + (HomeButtonService.isEnabled(this)
+        homeRow.setText("כפתור Home בשלט:   " + (isDefaultHome()
                 ? "פותח את המסך של שי ✓"
-                : "עדיין פותח את Google TV. לחיצה כאן, ואז להפעיל את \"המסך של שי\" ברשימת הנגישות"));
+                : "עדיין פותח את Google TV (צריך לכבות אותו פעם אחת בפקודת ADB)"));
         orderRow.setText("סדר האפליקציות:   לחיצה ארוכה על OK מעל אפליקציה כדי להזיז אותה. לחיצה כאן מחזירה לסדר המקורי");
         String m = prefs.getString(Prefs.BG_MODE, Prefs.MODE_ROTATE);
         modeRow.setText("רקע מסך הבית:   " + Prefs.modeLabel(m));
@@ -106,6 +108,13 @@ public class SettingsActivity extends Activity {
         pickRow.setAlpha(Prefs.MODE_FIXED.equals(m) ? 1f : 0.55f);
         intervalRow.setText("החלפת תמונה כל:   " + Prefs.intervalLabel(prefs.getInt(Prefs.INTERVAL_SEC, 15)));
         intervalRow.setAlpha(Prefs.MODE_ROTATE.equals(m) ? 1f : 0.55f);
+    }
+
+    /** האם "המסך של שי" הוא מה שנפתח כשלוחצים Home */
+    private boolean isDefaultHome() {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(home, 0);
+        return ri != null && ri.activityInfo != null && getPackageName().equals(ri.activityInfo.packageName);
     }
 
     private TextView row(LinearLayout parent) {

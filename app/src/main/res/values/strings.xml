@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">המסך של שי</string>
-    <string name="home_service_desc">כשלוחצים Home בשלט, פותח את \"המסך של שי\" במקום מסך הבית של Google TV. השירות לא קורא את מה שמוצג על המסך.</string>
 </resources>
