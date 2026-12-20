@@ -62,7 +62,6 @@ public class MainActivity extends Activity {
     private static final String PLACE_NAME = "גבעת אבני";
     private static final String FAMILY_NAME = "משפחת נשיא";
     private static final String PHOTO_FOLDER = "Pictures/FamilyTV"; // תיקיית התמונות במכשיר
-    private static final long PHOTO_INTERVAL_MS = 15_000;
     private static final long WEATHER_INTERVAL_MS = 30 * 60_000;
     /** אפליקציות שיופיעו ראשונות בשורה, לפי הסדר הזה */
     private static final List<String> FAVORITES = Arrays.asList(
@@ -83,6 +82,7 @@ public class MainActivity extends Activity {
     private boolean showingA = true;
     private final List<Uri> photos = new ArrayList<>();
     private int photoIndex = 0;
+    private long intervalMs = 15_000;
 
     private TextView greeting, gregDate, hebDate, weatherIcon, weatherTemp, weatherDesc, weatherRange, photoHint;
     private LinearLayout appRow;
@@ -116,8 +116,13 @@ public class MainActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         ui.post(minuteTick);
         ui.post(weatherTick);
-        if (hasPhotoPermission()) {
-            loadPhotos();
+        String mode = Prefs.get(this).getString(Prefs.BG_MODE, Prefs.MODE_ROTATE);
+        intervalMs = Prefs.get(this).getInt(Prefs.INTERVAL_SEC, 15) * 1000L;
+        photoHint.setVisibility(View.GONE);
+        if (Prefs.MODE_NONE.equals(mode)) {
+            clearPhotos();
+        } else if (hasPhotoPermission()) {
+            applyBackground();
         } else if (!askedForPhotos) {
             askedForPhotos = true; // לבקש פעם אחת בלבד, כדי שלא ייווצר לולאת חלונות
             requestPermissions(new String[]{photoPermission()}, REQ_PHOTOS);
@@ -245,10 +250,46 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         if (code == REQ_PHOTOS && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            loadPhotos();
+            applyBackground();
         } else {
             photoHint.setText("כדי להציג תמונות משפחה, צריך לאשר גישה לתמונות");
             photoHint.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void clearPhotos() {
+        photos.clear();
+        photoA.animate().cancel();
+        photoB.animate().cancel();
+        photoA.setImageDrawable(null);
+        photoB.setImageDrawable(null);
+    }
+
+    /** מציג את הרקע לפי ההגדרה: תמונות מתחלפות או תמונה קבועה */
+    private void applyBackground() {
+        String mode = Prefs.get(this).getString(Prefs.BG_MODE, Prefs.MODE_ROTATE);
+        if (Prefs.MODE_FIXED.equals(mode)) {
+            photos.clear();
+            String s = Prefs.get(this).getString(Prefs.FIXED_URI, null);
+            if (s == null) {
+                photoHint.setText("עוד לא נבחרה תמונה. אפשר לבחור אחת ב\"הגדרות המסך\"");
+                photoHint.setVisibility(View.VISIBLE);
+                return;
+            }
+            final Uri uri = Uri.parse(s);
+            bg.execute(() -> {
+                final Bitmap bmp = decodeScaled(uri, 1920, 1080);
+                ui.post(() -> {
+                    if (bmp != null) {
+                        crossfadeTo(bmp, false);
+                    } else {
+                        photoHint.setText("התמונה שנבחרה לא נמצאה. אפשר לבחור אחרת ב\"הגדרות המסך\"");
+                        photoHint.setVisibility(View.VISIBLE);
+                    }
+                });
+            });
+        } else {
+            loadPhotos();
         }
     }
 
@@ -294,21 +335,21 @@ public class MainActivity extends Activity {
             photoIndex++;
             bg.execute(() -> {
                 final Bitmap bmp = decodeScaled(uri, 1920, 1080);
-                if (bmp != null) ui.post(() -> crossfadeTo(bmp));
+                if (bmp != null) ui.post(() -> crossfadeTo(bmp, true));
             });
-            if (photos.size() > 1) ui.postDelayed(this, PHOTO_INTERVAL_MS);
+            if (photos.size() > 1) ui.postDelayed(this, intervalMs);
         }
     };
 
-    private void crossfadeTo(Bitmap bmp) {
+    private void crossfadeTo(Bitmap bmp, boolean zoom) {
         final ImageView in = showingA ? photoB : photoA;
         final ImageView out = showingA ? photoA : photoB;
         in.setImageBitmap(bmp);
         in.setScaleX(1f); in.setScaleY(1f);
         in.animate().alpha(1f).setDuration(1500).start();
         out.animate().alpha(0f).setDuration(1500).start();
-        // תנועת זום איטית (Ken Burns)
-        in.animate().scaleX(1.08f).scaleY(1.08f).setDuration(PHOTO_INTERVAL_MS + 1500).start();
+        // תנועת זום איטית (Ken Burns) רק במצב תמונות מתחלפות
+        if (zoom) in.animate().scaleX(1.08f).scaleY(1.08f).setDuration(intervalMs + 1500).start();
         showingA = !showingA;
     }
 
@@ -362,7 +403,10 @@ public class MainActivity extends Activity {
             });
             appRow.addView(tile);
         }
-        View settings = makeTile(null, getDrawable(android.R.drawable.ic_menu_preferences), "הגדרות");
+        View homeSettings = makeTile(null, getDrawable(android.R.drawable.ic_menu_gallery), "הגדרות המסך");
+        homeSettings.setOnClickListener(v -> safeStart(new Intent(this, SettingsActivity.class)));
+        appRow.addView(homeSettings);
+        View settings = makeTile(null, getDrawable(android.R.drawable.ic_menu_preferences), "הגדרות מערכת");
         settings.setOnClickListener(v -> safeStart(new Intent(Settings.ACTION_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
         appRow.addView(settings);

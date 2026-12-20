@@ -1,5 +1,10 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [tv-home]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,3 +19,17 @@ jobs:
         with:
           name: TvHome-apk
           path: app/build/outputs/apk/release/*.apk
+      # שמירת ה-APK בענף tv-home-apk, כדי שאפשר יהיה למשוך אותו עם git
+      - name: Publish APK to branch
+        run: |
+          VER=$(grep versionName app/build.gradle | sed "s/.*'\(.*\)'.*/\1/")
+          mkdir -p /tmp/out && cp app/build/outputs/apk/release/*.apk "/tmp/out/TvHome-v${VER}.apk"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git fetch origin tv-home-apk && git checkout tv-home-apk || git checkout --orphan tv-home-apk
+          git rm -rq --cached . 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name '*.apk' -exec rm -rf {} +
+          cp /tmp/out/*.apk .
+          git add *.apk
+          git commit -m "APK v${VER} (${GITHUB_SHA::7})" || echo "no change"
+          git push origin tv-home-apk

@@ -41,5 +41,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".SettingsActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".PhotoPickerActivity" android:exported="false" android:screenOrientation="landscape" />
     </application>
 </manifest>
