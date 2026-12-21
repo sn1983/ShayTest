@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.shaynassi.familyvideos'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.shaynassi.familyvideos'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    // אותו מפתח קבוע של "המסך של שי" (Secrets: TVHOME_KEYSTORE_B64, TVHOME_KEYSTORE_PASSWORD),
+    // כדי שעדכונים עתידיים יותקנו מעל הגרסה הקיימת. בלי Secrets - מפתח דיבאג זמני.
+    def ksPath = System.getenv('TVHOME_KEYSTORE_PATH')
+    signingConfigs {
+        stable {
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv('TVHOME_KEYSTORE_PASSWORD')
+                keyAlias 'tvhome'
+                keyPassword System.getenv('TVHOME_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksPath ? signingConfigs.stable : signingConfigs.debug
+        }
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
